@@ -7,13 +7,22 @@ import HomeEvents from "./components/HomeEvents.jsx";
 import HomeTestimonials from "./components/HomeTestimonials.jsx";
 import HomeTimeline from "./components/HomeTimeline.jsx";
 import SiteFooter from "./components/SiteFooter.jsx";
-import { Link, Route, Routes } from "react-router-dom";
 import ContactPage from "./components/ContactPage.jsx";
 import AboutPage from "./components/AboutPage.jsx";
 import ClubsPage from "./components/ClubsPage.jsx";
 import ClubDetailPage from "./components/ClubDetailPage.jsx";
 import EventsPage from "./components/EventsPage.jsx";
 import EventDetailPage from "./components/EventDetailPage.jsx";
+import AuthPage from "./components/AuthPage.jsx";
+import StudentDashboard from "./components/StudentDashboard.jsx";
+import OrganizerDashboard from "./components/OrganizerDashboard.jsx";
+import ProfilePage from "./components/ProfilePage.jsx";
+import TermsPage from "./components/TermsPage.jsx";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
+import LogoutPage from "./components/LogoutPage.jsx";
+import ForgotPasswordPage from "./components/ForgotPasswordPage.jsx";
+import LoadingPage from "./components/LoadingPage.jsx";
+
 
 const navigation = [
   { label: "Home", href: "./" },
@@ -33,7 +42,7 @@ const marqueeMessages = [
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user, signOut } = usePortal();
+  const { user } = usePortal();
 
   return (
     <nav
@@ -69,17 +78,9 @@ function Navbar() {
             <a href={`./dashboard-${user.role}`} className="btn btn-ghost">
               My Dashboard
             </a>
-            <a
-              href="./"
-              className="btn btn-primary"
-              onClick={(event) => {
-                event.preventDefault();
-                signOut();
-                setMenuOpen(false);
-              }}
-            >
+            <Link to="/logout" className="btn btn-primary">
               Log Out
-            </a>
+            </Link>
           </>
         ) : (
           <>
@@ -211,6 +212,7 @@ function PublicPage({ children }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
       <Routes>
@@ -267,6 +269,74 @@ export default function App() {
           }
         />
         <Route
+          path="/signin"
+          element={
+            <PublicPage>
+              <AuthPage key="signin" />
+            </PublicPage>
+          }
+        />
+
+        <Route
+          path="/signup"
+          element={
+            <PublicPage>
+              <AuthPage key="signup" isSignup />
+            </PublicPage>
+          }
+        />
+        <Route
+          path="/dashboard-student"
+          element={
+            <PublicPage>
+              <StudentDashboard />
+            </PublicPage>
+          }
+        />
+        <Route
+          path="/dashboard-organizer"
+          element={
+            <PublicPage>
+              <OrganizerDashboard />
+            </PublicPage>
+          }
+        />
+        <Route
+          path="/profile-student"
+          element={
+            <PublicPage>
+              <ProfilePage role="student" />
+            </PublicPage>
+          }
+        />
+
+        <Route
+          path="/profile-organizer"
+          element={
+            <PublicPage>
+              <ProfilePage role="organizer" />
+            </PublicPage>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <PublicPage>
+              <TermsPage />
+            </PublicPage>
+          }
+        />
+        <Route path="/logout" element={<LogoutPage />} />
+        <Route path="/loading" element={<LoadingPage />} />
+        <Route
+          path="/forgot-password"
+          element={
+            <PublicPage>
+              <ForgotPasswordPage />
+            </PublicPage>
+          }
+        />
+        <Route
           path="*"
           element={
             <>
@@ -280,7 +350,9 @@ export default function App() {
         />
       </Routes>
 
-      <SiteFooter />
+      {!["/logout", "/loading"].includes(pathname.replace(/\/+$/, "")) && (
+        <SiteFooter />
+      )}
     </>
   );
 }

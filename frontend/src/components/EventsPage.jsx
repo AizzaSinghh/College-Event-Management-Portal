@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePortal } from "../context/PortalContext.jsx";
+import featuredImage from "../../../images/techevent.jpg";
 import {
+  getPublishedEvents,
   getSavedEventIds,
   registerForEvent,
   toggleSavedEvent,
 } from "../eventStorage.js";
-import featuredImage from "../../../images/techevent.jpg";
 
 const categories = [
   {
@@ -204,12 +205,39 @@ function EventCard({ event, color, isSaved, onRegister, onSave }) {
   );
 }
 
+function loadPublishedEvents() {
+  try {
+    return { events: getPublishedEvents(), error: "" };
+  } catch {
+    return { events: [], error: "Could not load organizer-created events." };
+  }
+}
+
+function toEventCardData(event) {
+  const date = new Date(`${event.date}T00:00:00`);
+  const isValidDate = !Number.isNaN(date.getTime());
+
+  return {
+    id: event.id,
+    title: event.title,
+    day: isValidDate ? String(date.getDate()).padStart(2, "0") : "—",
+    month: isValidDate
+      ? date.toLocaleDateString("en", { month: "short" }).toUpperCase()
+      : "",
+    meta: event.venue,
+    description: event.category,
+  };
+}
+
 export default function EventsPage() {
   const { user } = usePortal();
   const { hash } = useLocation();
   const navigate = useNavigate();
   const email = user?.role === "student" ? user.email : null;
   const [savedIds, setSavedIds] = useState([]);
+  const [{ events: publishedEvents, error: publishedError }] = useState(
+    loadPublishedEvents,
+  );
 
   useEffect(() => {
     if (hash) {
@@ -292,6 +320,32 @@ export default function EventsPage() {
       </div>
 
       <FeaturedEvent />
+
+      {publishedError && (
+        <p className="form-status error" role="alert">{publishedError}</p>
+      )}
+
+      {publishedEvents.length > 0 && (
+        <section className="event-category tint-b" id="new-events">
+          <div className="category-heading">
+            <span className="category-tag category-tag-pink">New</span>
+            <h2>Newly Added Events</h2>
+          </div>
+
+          <div className="category-grid">
+            {publishedEvents.map((event) => (
+              <EventCard
+                key={event.id}
+                event={toEventCardData(event)}
+                color="pink"
+                isSaved={savedIds.includes(event.id)}
+                onRegister={handleRegister}
+                onSave={handleSave}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {categories.map((category) => (
         <section
