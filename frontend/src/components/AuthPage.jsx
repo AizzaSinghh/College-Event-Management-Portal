@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { usePortal } from "../context/PortalContext.jsx";
+import GoogleAuthButton from "./GoogleAuthButton.jsx";
 
 const ACCOUNTS_KEY = "cp_accounts";
 const CAPTCHA_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -22,12 +23,22 @@ function readAccounts() {
   return accounts;
 }
 
+function addAccount(accounts, account) {
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
+}
+
 export default function AuthPage({ isSignup = false }) {
   const [role, setRole] = useState("student");
   const [captcha, setCaptcha] = useState(makeCaptcha);
   const [error, setError] = useState("");
+  const formRef = useRef(null);
   const { startSession } = usePortal();
   const navigate = useNavigate();
+
+  function openDashboard(account) {
+    startSession(account);
+    navigate(`/dashboard-${account.role}`, { replace: true });
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -75,7 +86,7 @@ export default function AuthPage({ isSignup = false }) {
         }
 
         account = { name, email, password, role, orgName, providers: ["password"] };
-        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
+        addAccount(accounts, account);
       } else {
         account = accounts.find(
           (entry) =>
@@ -90,8 +101,67 @@ export default function AuthPage({ isSignup = false }) {
         }
       }
 
-      startSession(account);
-      navigate(`/dashboard-${account.role}`, { replace: true });
+      openDashboard(account);
+    } catch {
+      setError("Could not access your local account data.");
+    }
+  }
+
+  function handleGoogleProfile(profile) {
+    const form = formRef.current;
+    if (!form) return;
+
+    setError("");
+
+    try {
+      const email = profile.email.trim().toLowerCase();
+      const accounts = readAccounts();
+      let account = accounts.find((entry) => entry.googleSub === profile.sub);
+
+      if (account) {
+        if (account.role !== role) {
+          setError(`This Google account is registered as a ${account.role}. Choose that role.`);
+          return;
+        }
+      } else {
+        if (accounts.some((entry) => entry.email === email)) {
+          setError("This email already has a local account. Use its existing sign-in method.");
+          return;
+        }
+
+        if (!isSignup) {
+          setError("No Google account is registered here. Use Sign Up first.");
+          return;
+        }
+
+        const fields = new FormData(form);
+
+        if (!fields.has("terms")) {
+          setError("Accept the Terms & Conditions before signing up with Google.");
+          return;
+        }
+
+        const orgName = role === "organizer" ? fields.get("orgname").trim() : "";
+
+        if (role === "organizer" && !orgName) {
+          setError("Enter your club or department name before signing up with Google.");
+          return;
+        }
+
+        account = {
+          name: profile.name || email,
+          email,
+          password: null,
+          role,
+          orgName,
+          googleSub: profile.sub,
+          providers: ["google"],
+        };
+
+        addAccount(accounts, account);
+      }
+
+      openDashboard(account);
     } catch {
       setError("Could not access your local account data.");
     }
@@ -100,10 +170,14 @@ export default function AuthPage({ isSignup = false }) {
   return (
     <main className="auth-section">
       <div className="auth-card auth-card-wide">
-        <span className="section-label">{isSignup ? "Get Started" : "Welcome Back"}</span>
+        <span className="section-label">
+          {isSignup ? "Get Started" : "Welcome Back"}
+        </span>
+
         <h1 className="auth-heading">
           {isSignup ? "Create your account." : "Sign in to your account."}
         </h1>
+
         <p className="auth-sub">
           {isSignup
             ? "Tell us who you are, and we'll set things up accordingly."
@@ -153,7 +227,12 @@ export default function AuthPage({ isSignup = false }) {
           </label>
         </div>
 
-        <form id="campus-auth-form" className="auth-form" onSubmit={handleSubmit}>
+        <form
+          ref={formRef}
+          id="campus-auth-form"
+          className="auth-form"
+          onSubmit={handleSubmit}
+        >
           {isSignup && (
             <div className="form-group">
               <label htmlFor="fullname">Full Name</label>
@@ -184,6 +263,7 @@ export default function AuthPage({ isSignup = false }) {
               minLength={isSignup ? 8 : undefined}
               required
             />
+
             {!isSignup && (
               <Link to="/forgot-password" className="inline-link forgot-link">
                 Forgot password?
@@ -246,6 +326,12 @@ export default function AuthPage({ isSignup = false }) {
             );
           })}
         </div>
+
+        <GoogleAuthButton
+          isSignup={isSignup}
+          onGoogleProfile={handleGoogleProfile}
+          onError={setError}
+        />
 
         <p className="auth-footer-text">
           {isSignup ? "Already have an account? " : "Don't have an account? "}
